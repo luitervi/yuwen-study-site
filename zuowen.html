@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>作文真题 · 语文自习小站</title>
+<meta name="description" content="作文题目卡片与思路本，思路保存在浏览器本地，可复制、可导出 txt。">
+<meta name="theme-color" content="#315b45">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-head">
+  <div class="head-inner">
+    <a class="brand" href="index.html">
+      <span class="seal" aria-hidden="true">语文</span>
+      <span class="brand-name">自习小站</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="zixi.html">自习室</a>
+      <a href="zuowen.html" class="active" aria-current="page">作文真题</a>
+      <a href="tomato.html">番茄钟</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">作文真题 一</p>
+        <h2>题目卡片</h2>
+      </div>
+      <span class="count">一次一题，可换题</span>
+    </div>
+
+    <div class="q-nav">
+      <button type="button" class="btn btn-sm" id="btn-prev">上一题</button>
+      <button type="button" class="btn btn-sm" id="btn-next">换一题</button>
+      <span class="q-counter" id="q-counter">1 / 74</span>
+    </div>
+
+    <article class="q-card" id="q-card">
+      <p class="q-label" id="q-label">第 1 题</p>
+      <h3 class="q-title" id="q-title"></h3>
+      <p class="q-field"><b>材料：</b><span class="q-material" id="q-material"></span></p>
+      <p class="q-field" id="q-req-row"><b>要求：</b><span id="q-require"></span></p>
+      <p class="q-field"><b>出处：</b><span class="q-source" id="q-source"></span></p>
+    </article>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">作文真题 二</p>
+        <h2>思路本</h2>
+      </div>
+      <span class="saved-dot" id="saved-dot">已自动保存</span>
+    </div>
+    <p class="lead">内容自动存在本机浏览器，刷新不丢。</p>
+
+    <div class="draft-box">
+      <label for="draft">本题思路</label>
+      <textarea id="draft" placeholder="立意：&#10;开头（第一段打算怎么写）：&#10;例子（用哪两三个事例，各一句）：&#10;结尾（怎么收束、怎么点题）：" spellcheck="false"></textarea>
+      <div class="draft-foot">
+        <span class="draft-stat">字数（不含空格）：<b id="word-count">0</b></span>
+        <div class="btn-row">
+          <button type="button" class="btn btn-sm" id="btn-copy">复制</button>
+          <button type="button" class="btn btn-sm" id="btn-export">导出 TXT</button>
+          <button type="button" class="btn btn-sm" id="btn-clear">清除</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="note">每道题各存各的思路，换题不会覆盖；本页不评分、不上传。</p>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="foot-inner">
+    <section>
+      <h3>来源说明</h3>
+      <p>题目取自《高考题库组》整理的高考语文作文真题库（2020—2026，共 74 题），按年份与卷别标注，原卷措辞未作改写。</p>
+    </section>
+    <section>
+      <h3>最后更新</h3>
+      <p>2026-12-17</p>
+    </section>
+  </div>
+</footer>
+
+<script src="data-questions.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

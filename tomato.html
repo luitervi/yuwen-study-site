@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>语文 · 番茄钟</title>
+<meta name="description" content="25 分钟专注、5 分钟休息的番茄钟，时长可调，今日完成数保存在浏览器本地。">
+<meta name="theme-color" content="#315b45">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-head">
+  <div class="head-inner">
+    <a class="brand" href="index.html">
+      <span class="seal" aria-hidden="true">语文</span>
+      <span class="brand-name">自习小站</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="zixi.html">自习室</a>
+      <a href="zuowen.html">作文真题</a>
+      <a href="tomato.html" class="active" aria-current="page">番茄钟</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">番茄钟</p>
+        <h2>专注一轮</h2>
+      </div>
+      <span class="count">25 / 5 · 可调</span>
+    </div>
+    <p class="lead">结束时响三声并弹窗提醒。</p>
+
+    <div class="timer-card">
+
+      <div class="mode-switch" role="group" aria-label="模式切换">
+        <button type="button" data-mode="focus" aria-pressed="true">专注</button>
+        <button type="button" data-mode="break" aria-pressed="false">休息</button>
+      </div>
+
+      <div class="ring">
+        <svg viewBox="0 0 200 200" role="img" aria-label="本轮剩余时间进度">
+          <circle class="ring-track" cx="100" cy="100" r="88"></circle>
+          <circle class="ring-progress" id="ring-progress" cx="100" cy="100" r="88" transform="rotate(-90 100 100)"></circle>
+        </svg>
+        <div class="ring-center">
+          <span class="time-text" id="time-text">25:00</span>
+          <span class="time-mode" id="time-mode">专注</span>
+        </div>
+      </div>
+
+      <div class="timer-controls">
+        <button type="button" class="btn btn-primary" id="btn-start">开始</button>
+        <button type="button" class="btn" id="btn-pause" disabled>暂停</button>
+        <button type="button" class="btn btn-ghost" id="btn-reset">重置</button>
+      </div>
+
+      <div class="minute-row">
+        <span class="label">本轮时长</span>
+        <button type="button" class="btn step-btn" id="btn-minus" aria-label="减少一分钟">−</button>
+        <span class="minute-val" id="minute-val">25 分钟</span>
+        <button type="button" class="btn step-btn" id="btn-plus" aria-label="增加一分钟">+</button>
+      </div>
+
+      <div class="today-count">
+        今日已完成 <b id="today-count">0</b> 个番茄
+      </div>
+
+    </div>
+
+    <p class="note">今日完成数存在本机，隔天从 0 重新计。</p>
+  </section>
+
+</main>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-panel">
+    <h3 id="modal-title">这一轮专注结束</h3>
+    <p id="modal-text">已记入今日完成数。起身走走，喝口水，再开始下一轮。</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" id="modal-switch">开始 5 分钟休息</button>
+      <button type="button" class="btn btn-ghost" id="modal-close">关闭</button>
+    </div>
+  </div>
+</div>
+
+<footer class="site-foot">
+  <div class="foot-inner">
+    <section>
+      <h3>来源说明</h3>
+      <p>自制学习工具，无第三方服务。</p>
+    </section>
+    <section>
+      <h3>最后更新</h3>
+      <p>2026-12-17</p>
+    </section>
+  </div>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
