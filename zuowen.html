@@ -4,11 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>作文真题 · 语文自习小站</title>
-<meta name="description" content="作文题目卡片与思路本，思路保存在浏览器本地，可复制、可导出 txt。">
-<meta name="theme-color" content="#315b45">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'">
-<link rel="stylesheet" href="style.css">
+<meta name="description" content="高考语文作文真题库，按年份与卷别筛选，可搜题、可写思路，思路保存在浏览器本地，可导出。">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -29,54 +26,56 @@
 
 <main class="wrap">
 
-  <section class="section">
-    <div class="section-head">
+  <section class="section" id="view-bank">
+    <div class="bank-head">
       <div>
-        <p class="eyebrow">作文真题 一</p>
-        <h2>题目卡片</h2>
+        <p class="eyebrow">作文真题</p>
+        <h1 class="bank-title">高考语文作文真题库</h1>
       </div>
-      <span class="count">一次一题，可换题</span>
+      <a class="seal seal-lg" href="#records" id="go-records" aria-label="思路记录">真题</a>
     </div>
 
-    <div class="q-nav">
-      <button type="button" class="btn btn-sm" id="btn-prev">上一题</button>
-      <button type="button" class="btn btn-sm" id="btn-next">换一题</button>
-      <span class="q-counter" id="q-counter">1 / 74</span>
+    <button type="button" class="rec-entry" id="go-records-btn">
+      思路记录 <b id="rec-count">0</b>
+    </button>
+
+    <div class="rule-strong"></div>
+
+    <div class="chip-grid" id="year-chips" role="group" aria-label="按年份筛选"></div>
+
+    <div class="search-line">
+      <span class="search-ico" aria-hidden="true">⌕</span>
+      <input type="search" class="search-input" id="search" placeholder="搜索题目" autocomplete="off" aria-label="搜索题目">
     </div>
 
-    <article class="q-card" id="q-card">
-      <p class="q-label" id="q-label">第 1 题</p>
-      <h3 class="q-title" id="q-title"></h3>
-      <p class="q-field"><b>材料：</b><span class="q-material" id="q-material"></span></p>
-      <p class="q-field" id="q-req-row"><b>要求：</b><span id="q-require"></span></p>
-      <p class="q-field"><b>出处：</b><span class="q-source" id="q-source"></span></p>
-    </article>
+    <div class="region-line" id="region-row" role="group" aria-label="按卷别筛选"></div>
+
+    <div class="list-bar">
+      <button type="button" class="btn btn-sm btn-ghost" id="btn-sort">年份：新 → 旧</button>
+      <span class="list-count" id="list-count">74 / 74</span>
+    </div>
+
+    <div class="q-list" id="q-list"></div>
   </section>
 
-  <section class="section">
+  <section class="section" id="view-records" hidden>
     <div class="section-head">
       <div>
         <p class="eyebrow">作文真题 二</p>
-        <h2>思路本</h2>
+        <h2>思路记录</h2>
       </div>
-      <span class="saved-dot" id="saved-dot">已自动保存</span>
-    </div>
-    <p class="lead">内容自动存在本机浏览器，刷新不丢。</p>
-
-    <div class="draft-box">
-      <label for="draft">本题思路</label>
-      <textarea id="draft" placeholder="立意：&#10;开头（第一段打算怎么写）：&#10;例子（用哪两三个事例，各一句）：&#10;结尾（怎么收束、怎么点题）：" spellcheck="false"></textarea>
-      <div class="draft-foot">
-        <span class="draft-stat">字数（不含空格）：<b id="word-count">0</b></span>
-        <div class="btn-row">
-          <button type="button" class="btn btn-sm" id="btn-copy">复制</button>
-          <button type="button" class="btn btn-sm" id="btn-export">导出 TXT</button>
-          <button type="button" class="btn btn-sm" id="btn-clear">清除</button>
-        </div>
-      </div>
+      <span class="count" id="rec-total">共 0 条</span>
     </div>
 
-    <p class="note">每道题各存各的思路，换题不会覆盖；本页不评分、不上传。</p>
+    <div class="btn-row rec-actions">
+      <button type="button" class="btn btn-sm btn-primary" id="rec-md">导出 Markdown</button>
+      <button type="button" class="btn btn-sm" id="rec-json">备份 JSON</button>
+      <button type="button" class="btn btn-sm" id="rec-import-btn">导入备份</button>
+      <button type="button" class="btn btn-sm btn-ghost" id="rec-back">回到题库</button>
+      <input type="file" id="rec-import" accept=".json,application/json" hidden>
+    </div>
+
+    <div class="rec-list" id="rec-list"></div>
   </section>
 
 </main>

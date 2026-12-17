@@ -285,241 +285,620 @@ var QUOTES = [
   })();
 
   /* ==========================================================
-     四、作文真题：74 题切换 + 思路本地保存
+     四、作文真题库：74 题 · 年份/卷别筛选 · 搜索 · 写作思路
      题目数据在 data-questions.js 里，只有本页会加载它
      ========================================================== */
 
   (function initEssay() {
-    var card = document.getElementById("q-card");
-    if (!card) return;
+    var bank = document.getElementById("view-bank");
+    if (!bank) return;
 
     var LIST = typeof QUESTIONS !== "undefined" && QUESTIONS ? QUESTIONS : [];
     if (!LIST.length) return;
 
-    var STORE_KEY = "yuwen.essay.draft.v2";
-    var POS_KEY = "yuwen.essay.pos.v2";
-    var idx = 0;
+    var KEY = "yuwen.essay.draft.v3";
+    var OLD_KEY = "yuwen.essay.draft.v2";
 
-    var elLabel = document.getElementById("q-label");
-    var elTitle = document.getElementById("q-title");
-    var elMaterial = document.getElementById("q-material");
-    var elRequire = document.getElementById("q-require");
-    var elReqRow = document.getElementById("q-req-row");
-    var elSource = document.getElementById("q-source");
-    var elCounter = document.getElementById("q-counter");
-    var ta = document.getElementById("draft");
-    var countOut = document.getElementById("word-count");
-    var savedDot = document.getElementById("saved-dot");
+    var POOL = {};
+    LIST.forEach(function (q) { POOL[keyOf(q)] = q; });
 
-    /* 备注里的「【官方题名】"×××"」抽出来当题目；没有官方题名就用卷别顶上 */
-    function titleOf(q) {
-      var m = /【官方题名】[“"]([^”"]+)[”"]/.exec(q.note || "");
-      if (m) return m[1];
+    var state = { year: "all", region: "all", q: "", desc: true };
+    var openKey = null;
+
+    var viewRec = document.getElementById("view-records");
+    var listBox = document.getElementById("q-list");
+
+    /* ---------- 字段整理 ---------- */
+
+    function keyOf(q) {
+      return [q.year, q.paper, q.section || "", q.no || ""].join("|");
+    }
+
+    function paperOf(q) {
       return [q.paper, q.no].filter(function (s) { return !!s; }).join(" · ");
     }
 
-    /* 材料：共同的作答说明 + 材料与任务 */
-    function materialOf(q) {
-      var parts = [];
-      if (q.intro) parts.push(q.intro);
-      if (q.stem) parts.push(q.stem);
+    function bodyOf(q) {
+      return [q.intro, q.stem].filter(function (s) { return !!s; }).join("\n\n");
+    }
+
+    function reqOf(q) {
+      var r = (q.req || "").replace(/^(要求：|【注意】)/, "");
+      return r ? "要求：" + r : "";
+    }
+
+    function fullText(q) {
+      var head = paperOf(q) + "（" + q.year + " 年" + (q.score ? " · " + q.score + " 分" : "") + "）";
+      var parts = [head, bodyOf(q)];
+      if (reqOf(q)) parts.push(reqOf(q));
+      if (q.note) parts.push(q.note);
       return parts.join("\n\n");
     }
 
-    /* 出处：年份 · 地区 · 题型 · 分值；适用地区等备注另起一行 */
-    function sourceOf(q) {
-      var bits = [q.year, q.region, q.section].filter(function (s) { return !!s; });
-      if (q.score) bits.push(q.score + " 分");
-      var line = bits.join(" · ");
-      var note = (q.note || "").replace(/【官方题名】[“"][^”"]+[”"]。?/g, "").replace(/\s+$/, "");
-      return note ? line + "\n" + note : line;
+    function pad(n) {
+      return n < 10 ? "0" + n : String(n);
     }
 
-    function idOf(q) {
-      return [q.year, q.paper, q.section, q.no].join("|");
+    function stamp() {
+      var d = new Date();
+      return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes());
     }
 
-    function loadPos() {
+    function fmtTime(ts) {
+      if (!ts) return "";
+      var d = new Date(ts);
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+        " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    /* ---------- 本地存储 ---------- */
+
+    function readDrafts() {
+      var obj = {};
       try {
-        var n = Number(localStorage.getItem(POS_KEY));
-        return n >= 0 && n < LIST.length ? Math.floor(n) : 0;
+        var raw = localStorage.getItem(KEY);
+        obj = raw ? JSON.parse(raw) : {};
       } catch (err) {
-        return 0;
+        obj = {};
       }
+      if (!obj || typeof obj !== "object") obj = {};
+      return obj;
     }
 
-    function savePos() {
+    function writeDrafts(obj) {
       try {
-        localStorage.setItem(POS_KEY, String(idx));
-      } catch (err) {
-        /* 记不住位置不影响思路保存 */
-      }
-    }
-
-    function loadAll() {
-      try {
-        var raw = localStorage.getItem(STORE_KEY);
-        var obj = raw ? JSON.parse(raw) : {};
-        return obj && typeof obj === "object" ? obj : {};
-      } catch (err) {
-        return {};
-      }
-    }
-
-    function saveAll(obj) {
-      try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(obj));
+        localStorage.setItem(KEY, JSON.stringify(obj));
         return true;
       } catch (err) {
         return false;
       }
     }
 
-    function currentDraft() {
-      var all = loadAll();
-      var k = idOf(LIST[idx]);
-      return typeof all[k] === "string" ? all[k] : "";
-    }
-
-    function setDraft(text) {
-      var all = loadAll();
-      var k = idOf(LIST[idx]);
-      if (text) {
-        all[k] = text;
-      } else {
-        delete all[k];
+    (function migrate() {
+      if (Object.keys(readDrafts()).length) return;
+      var old = {};
+      try {
+        old = JSON.parse(localStorage.getItem(OLD_KEY) || "{}") || {};
+      } catch (err) {
+        old = {};
       }
-      return saveAll(all);
+      var now = {};
+      var moved = false;
+      Object.keys(old).forEach(function (k) {
+        if (typeof old[k] === "string" && old[k].trim()) {
+          now[k] = { text: old[k], at: 0 };
+          moved = true;
+        }
+      });
+      if (moved) writeDrafts(now);
+    })();
+
+    function textOf(q) {
+      var d = readDrafts()[keyOf(q)];
+      return d && typeof d.text === "string" ? d.text : "";
     }
 
-    function countWords(text) {
-      return text.replace(/\s/g, "").length;
+    function saveText(q, text) {
+      var all = readDrafts();
+      var k = keyOf(q);
+      if (text.trim()) all[k] = { text: text, at: Date.now() };
+      else delete all[k];
+      return writeDrafts(all);
     }
 
-    function updateCount() {
-      if (countOut) countOut.textContent = countWords(ta.value);
+    function entries() {
+      var all = readDrafts();
+      var out = [];
+      Object.keys(all).forEach(function (k) {
+        var d = all[k];
+        if (d && typeof d.text === "string" && d.text.trim()) {
+          out.push({ k: k, text: d.text, at: d.at || 0, q: POOL[k] || null });
+        }
+      });
+      out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      return out;
     }
 
-    function render() {
-      var q = LIST[idx] || {};
-      if (elLabel) elLabel.textContent = "第 " + (idx + 1) + " 题";
-      if (elTitle) elTitle.textContent = titleOf(q) || "材料作文";
-      if (elMaterial) elMaterial.textContent = materialOf(q);
-      if (elRequire) elRequire.textContent = (q.req || "").replace(/^(要求：|【注意】)/, "");
-      if (elReqRow) elReqRow.hidden = !q.req;
-      if (elSource) elSource.textContent = sourceOf(q);
-      if (elCounter) elCounter.textContent = (idx + 1) + " / " + LIST.length;
+    /* ---------- 筛选条 ---------- */
+
+    function buildChips(label, count, on, handler, cls) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = cls + (on ? " on" : "");
+      var t = document.createElement("span");
+      t.textContent = label;
+      b.appendChild(t);
+      if (count != null) {
+        var n = document.createElement("i");
+        n.textContent = count;
+        b.appendChild(n);
+      }
+      b.addEventListener("click", handler);
+      return b;
     }
 
-    var saveTimer = null;
+    function buildFilters() {
+      var years = {};
+      var regions = {};
+      LIST.forEach(function (q) {
+        years[q.year] = (years[q.year] || 0) + 1;
+        var r = q.region || "其他";
+        regions[r] = (regions[r] || 0) + 1;
+      });
 
-    function flashSaved() {
-      if (!savedDot) return;
-      savedDot.classList.add("on");
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(function () {
-        savedDot.classList.remove("on");
-      }, 1600);
+      var yBox = document.getElementById("year-chips");
+      yBox.innerHTML = "";
+      yBox.appendChild(buildChips("全部", LIST.length, state.year === "all", function () {
+        state.year = "all";
+        buildFilters();
+        renderList();
+      }, "chip"));
+
+      Object.keys(years).sort().forEach(function (y) {
+        yBox.appendChild(buildChips(y, years[y], state.year === y, function () {
+          state.year = state.year === y ? "all" : y;
+          buildFilters();
+          renderList();
+        }, "chip"));
+      });
+
+      var rBox = document.getElementById("region-row");
+      rBox.innerHTML = "";
+      rBox.appendChild(buildChips("不限卷别", LIST.length, state.region === "all", function () {
+        state.region = "all";
+        buildFilters();
+        renderList();
+      }, "region"));
+
+      var order = ["全国", "北京", "天津", "上海", "江苏", "浙江"];
+      Object.keys(regions)
+        .sort(function (a, b) {
+          var ia = order.indexOf(a);
+          var ib = order.indexOf(b);
+          if (ia < 0) ia = 99;
+          if (ib < 0) ib = 99;
+          return ia === ib ? regions[b] - regions[a] : ia - ib;
+        })
+        .forEach(function (r) {
+          rBox.appendChild(buildChips(r, regions[r], state.region === r, function () {
+            state.region = state.region === r ? "all" : r;
+            buildFilters();
+            renderList();
+          }, "region"));
+        });
     }
 
-    function loadDraftIntoBox() {
-      if (!ta) return;
-      ta.value = currentDraft();
-      updateCount();
+    /* ---------- 题目列表 ---------- */
+
+    function visible() {
+      var kw = (state.q || "").trim();
+      var out = LIST.filter(function (q) {
+        if (state.year !== "all" && q.year !== state.year) return false;
+        if (state.region !== "all" && (q.region || "其他") !== state.region) return false;
+        if (!kw) return true;
+        return [q.year, q.paper, q.region, q.section, q.no, q.intro, q.stem, q.req, q.note]
+          .join(" ").indexOf(kw) > -1;
+      });
+      out.sort(function (a, b) {
+        if (a.year === b.year) return 0;
+        return (a.year > b.year ? -1 : 1) * (state.desc ? 1 : -1);
+      });
+      return out;
     }
 
-    if (ta) {
+    function el(tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text != null) n.textContent = text;
+      return n;
+    }
+
+    function buildEditor(q) {
+      var box = el("div", "editor");
+      box.appendChild(el("h3", null, "写作思路"));
+
+      var ta = el("textarea", "ed-text");
+      ta.placeholder = "写审题思路";
+      ta.spellcheck = false;
+      ta.value = textOf(q);
+      box.appendChild(ta);
+
+      var foot = el("div", "editor-foot");
+      var stat = el("span", "draft-stat");
+      stat.appendChild(document.createTextNode("字数 "));
+      var num = el("b", null, "0");
+      stat.appendChild(num);
+      foot.appendChild(stat);
+
+      var row = el("div", "btn-row");
+
+      function sync() {
+        num.textContent = String(ta.value.replace(/\s/g, "").length);
+      }
+
+      function persist() {
+        if (!saveText(q, ta.value)) {
+          toast("本机存储不可用，内容不会保存");
+          return false;
+        }
+        refreshCount();
+        return true;
+      }
+
+      function mk(name, label, primary) {
+        var b = el("button", "btn btn-sm" + (primary ? " btn-primary" : ""), label);
+        b.type = "button";
+        b.dataset.ed = name;
+        return b;
+      }
+
+      var copyBtn = mk("copy", "复制题目");
+      var expBtn = mk("export", "导出 TXT");
+      var clrBtn = mk("clear", "清除");
+      var saveBtn = mk("save", "保存", true);
+      [copyBtn, expBtn, clrBtn, saveBtn].forEach(function (b) { row.appendChild(b); });
+      foot.appendChild(row);
+      box.appendChild(foot);
+
       ta.addEventListener("input", function () {
-        updateCount();
-        var ok = setDraft(ta.value);
-        if (ok) flashSaved();
-        else toast("本机存储不可用，内容不会保存");
+        sync();
+        persist();
       });
-    }
 
-    idx = loadPos();
-
-    var btnPrev = document.getElementById("btn-prev");
-    var btnNext = document.getElementById("btn-next");
-
-    function go(step) {
-      idx = (idx + step + LIST.length) % LIST.length;
-      savePos();
-      render();
-      loadDraftIntoBox();
-    }
-
-    if (btnPrev) btnPrev.addEventListener("click", function () { go(-1); });
-    if (btnNext) btnNext.addEventListener("click", function () { go(1); });
-
-    var btnClear = document.getElementById("btn-clear");
-    if (btnClear) {
-      btnClear.addEventListener("click", function () {
-        if (!ta || !ta.value) {
-          toast("本题思路还是空的");
-          return;
-        }
-        if (!window.confirm("清除本题思路？清除后无法恢复。")) return;
-        ta.value = "";
-        updateCount();
-        setDraft("");
-        toast("已清除本题思路");
-      });
-    }
-
-    var btnCopy = document.getElementById("btn-copy");
-    if (btnCopy) {
-      btnCopy.addEventListener("click", function () {
-        if (!ta || !ta.value.trim()) {
-          toast("还没有可复制的内容");
-          return;
-        }
-        copyText(ta.value).then(function () {
+      copyBtn.addEventListener("click", function () {
+        copyText(fullText(q)).then(function () {
           toast("已复制");
         }).catch(function () {
           toast("复制失败，请手动选择文字");
         });
       });
-    }
 
-    var btnExport = document.getElementById("btn-export");
-    if (btnExport) {
-      btnExport.addEventListener("click", function () {
-        if (!ta || !ta.value.trim()) {
-          toast("还没有可导出的内容");
+      expBtn.addEventListener("click", function () {
+        if (!ta.value.trim()) {
+          toast("这道题的思路还是空的");
           return;
         }
-        var q = LIST[idx] || {};
-        var d = new Date();
-        var stamp =
-          d.getFullYear() +
-          String(d.getMonth() + 1).padStart(2, "0") +
-          String(d.getDate()).padStart(2, "0");
-        var content =
-          "作文思路记录\n\n" +
-          "第 " + (idx + 1) + " 题：" + (titleOf(q) || "材料作文") + "\n" +
-          "出处：" + sourceOf(q) + "\n\n" +
-          "【材料与任务】\n" + materialOf(q) + "\n\n" +
-          "【要求】" + ((q.req || "").replace(/^(要求：|【注意】)/, "") || "（原卷未单独列出）") + "\n" +
-          "导出日期：" + d.toLocaleDateString("zh-CN") + "\n\n" +
-          "———— 我的思路 ————\n\n" +
-          ta.value + "\n";
-        var blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url;
-        a.download = "思路-" + (q.year || "") + "-" + (q.paper || "题目").replace(/[\\/:*?"<>|]/g, "") +
-          (q.no ? "-" + q.no : "") + "-" + stamp + ".txt";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-        toast("已导出 TXT，可在下载记录里找");
+        persistingExport(q, ta.value);
+      });
+
+      clrBtn.addEventListener("click", function () {
+        if (!ta.value.trim()) {
+          toast("这道题的思路还是空的");
+          return;
+        }
+        if (!window.confirm("清除这道题的思路？清除后无法恢复。")) return;
+        ta.value = "";
+        sync();
+        saveText(q, "");
+        refreshCount();
+        toast("已清除");
+      });
+
+      saveBtn.addEventListener("click", function () {
+        if (!ta.value.trim()) {
+          toast("还没写内容");
+          return;
+        }
+        if (!saveText(q, ta.value)) {
+          toast("本机存储不可用，内容不会保存");
+          return;
+        }
+        refreshCount();
+        toast("已保存");
+      });
+
+      sync();
+      return box;
+    }
+
+    function persistingExport(q, text) {
+      var lines = [
+        "作文思路记录",
+        "",
+        "第 " + (LIST.indexOf(q) + 1) + " 题：" + paperOf(q),
+        "出处：" + [q.year, q.region, q.section, q.no].filter(Boolean).join(" · ") +
+          (q.score ? " · " + q.score + " 分" : ""),
+        "",
+        "【材料与任务】",
+        bodyOf(q),
+        "",
+        "【要求】" + (reqOf(q) ? reqOf(q).replace(/^要求：/, "") : "（原卷未单独列出）"),
+        q.note ? "【备注】" + q.note : "",
+        "导出日期：" + new Date().toLocaleDateString("zh-CN"),
+        "",
+        "———— 我的思路 ————",
+        "",
+        text,
+        ""
+      ].filter(function (s) { return s !== undefined; }).join("\n");
+
+      download(
+        "思路-" + (q.year || "") + "-" + (paperOf(q) || "题目").replace(/[\\/:*?"<>|·]/g, "") +
+          "-" + stamp() + ".txt",
+        lines,
+        "text/plain"
+      );
+      toast("已导出 TXT，可在下载记录里找");
+    }
+
+    function download(name, text, mime) {
+      var blob = new Blob([text], { type: (mime || "text/plain") + ";charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    }
+
+    function renderList() {
+      var items = visible();
+      var countOut = document.getElementById("list-count");
+      if (countOut) countOut.textContent = items.length + " / " + LIST.length;
+
+      listBox.innerHTML = "";
+      if (!items.length) {
+        listBox.appendChild(el("p", "muted", "没有符合条件的题目。"));
+        return;
+      }
+
+      items.forEach(function (q) {
+        var k = keyOf(q);
+        var art = el("article", "q-item" + (k === openKey ? " open" : ""));
+        art.dataset.k = k;
+
+        var head = el("div", "q-item-head");
+        head.appendChild(el("span", "q-year", q.year));
+        head.appendChild(el("span", "q-dot"));
+        if (q.score) head.appendChild(el("span", "q-score", q.score + " 分"));
+        art.appendChild(head);
+
+        art.appendChild(el("p", "q-paper", paperOf(q)));
+        var body = el("div", "q-body");
+        bodyOf(q).split(/\n\s*\n/).forEach(function (para) {
+          body.appendChild(el("p", "q-para", para));
+        });
+        art.appendChild(body);
+
+        if (reqOf(q)) art.appendChild(el("p", "q-req", reqOf(q)));
+        if (q.note) art.appendChild(el("p", "q-region", q.note));
+
+        var acts = el("div", "q-acts");
+        var wBtn = el("button", "q-act", "写思路 →");
+        wBtn.type = "button";
+        wBtn.dataset.act = "write";
+        var draft = textOf(q);
+        if (draft.trim()) {
+          wBtn.appendChild(el("span", "q-act-flag", "已写 " + draft.replace(/\s/g, "").length + " 字"));
+        }
+        var cBtn = el("button", "q-act dim", "复制原文");
+        cBtn.type = "button";
+        cBtn.dataset.act = "copy";
+        acts.appendChild(wBtn);
+        acts.appendChild(cBtn);
+        art.appendChild(acts);
+
+        if (k === openKey) art.appendChild(buildEditor(q));
+
+        listBox.appendChild(art);
       });
     }
 
-    render();
-    loadDraftIntoBox();
+    listBox.addEventListener("click", function (e) {
+      var btn = e.target.closest ? e.target.closest("[data-act]") : null;
+      if (!btn || btn.dataset.ed) return;
+      var item = btn.closest(".q-item");
+      var q = item ? POOL[item.dataset.k] : null;
+      if (!q) return;
+
+      if (btn.dataset.act === "write") {
+        openKey = openKey === keyOf(q) ? null : keyOf(q);
+        renderList();
+      } else if (btn.dataset.act === "copy") {
+        copyText(fullText(q)).then(function () {
+          toast("已复制");
+        }).catch(function () {
+          toast("复制失败，请手动选择文字");
+        });
+      }
+    });
+
+    /* ---------- 思路记录 ---------- */
+
+    function refreshCount() {
+      var n = entries().length;
+      var badge = document.getElementById("rec-count");
+      if (badge) badge.textContent = String(n);
+    }
+
+    function renderRecords() {
+      var es = entries();
+      var box = document.getElementById("rec-list");
+      var total = document.getElementById("rec-total");
+      if (total) total.textContent = "共 " + es.length + " 条";
+      box.innerHTML = "";
+
+      if (!es.length) {
+        box.appendChild(el("p", "muted", "还没有写过的思路。"));
+        return;
+      }
+
+      es.forEach(function (e) {
+        var item = el("article", "rec-item");
+
+        var h = el("h3");
+        h.appendChild(document.createTextNode(e.q ? paperOf(e.q) : "已移除的题目"));
+        if (e.q) h.appendChild(el("span", null, e.q.year + " 年"));
+        item.appendChild(h);
+
+        var text = e.text.replace(/\s+/g, " ").trim();
+        item.appendChild(el("p", "rec-text", text.length > 90 ? text.slice(0, 90) + "…" : text));
+
+        var meta = el("div", "rec-meta");
+        meta.appendChild(el("span", null, fmtTime(e.at) || "（旧记录）"));
+        var del = el("button", "rec-del", "删除");
+        del.type = "button";
+        del.dataset.k = e.k;
+        meta.appendChild(del);
+        item.appendChild(meta);
+
+        box.appendChild(item);
+      });
+    }
+
+    document.getElementById("rec-list").addEventListener("click", function (e) {
+      var btn = e.target.closest ? e.target.closest(".rec-del") : null;
+      if (!btn) return;
+      var k = btn.dataset.k;
+      if (!window.confirm("删除这条思路？删除后无法恢复。")) return;
+      var all = readDrafts();
+      delete all[k];
+      writeDrafts(all);
+      renderRecords();
+      refreshCount();
+      renderList();
+      toast("已删除");
+    });
+
+    function showRecords() {
+      renderRecords();
+      bank.hidden = true;
+      viewRec.hidden = false;
+      window.scrollTo(0, 0);
+    }
+
+    function showBank() {
+      viewRec.hidden = true;
+      bank.hidden = false;
+      renderList();
+      window.scrollTo(0, 0);
+    }
+
+    document.getElementById("go-records").addEventListener("click", function (e) {
+      e.preventDefault();
+      showRecords();
+    });
+    document.getElementById("go-records-btn").addEventListener("click", showRecords);
+    document.getElementById("rec-back").addEventListener("click", showBank);
+
+    document.getElementById("rec-md").addEventListener("click", function () {
+      var es = entries();
+      if (!es.length) {
+        toast("还没有思路记录");
+        return;
+      }
+      var lines = ["# 作文思路记录", ""];
+      es.forEach(function (e) {
+        lines.push("## " + (e.q ? paperOf(e.q) + " · " + e.q.year + " 年" : "已移除的题目"));
+        if (e.at) lines.push("时间：" + fmtTime(e.at));
+        lines.push("");
+        lines.push(e.text);
+        lines.push("");
+      });
+      download("思路记录-" + stamp() + ".md", lines.join("\n"), "text/markdown");
+      toast("已导出 Markdown");
+    });
+
+    document.getElementById("rec-json").addEventListener("click", function () {
+      var es = entries();
+      if (!es.length) {
+        toast("还没有思路记录");
+        return;
+      }
+      var payload = {
+        app: "yuwen",
+        type: "essay-drafts",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        drafts: readDrafts()
+      };
+      download("思路备份-" + stamp() + ".json", JSON.stringify(payload, null, 2), "application/json");
+      toast("已备份 JSON");
+    });
+
+    var fileInput = document.getElementById("rec-import");
+    document.getElementById("rec-import-btn").addEventListener("click", function () {
+      fileInput.click();
+    });
+
+    fileInput.addEventListener("change", function () {
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var obj = null;
+        try {
+          obj = JSON.parse(String(reader.result));
+        } catch (err) {
+          toast("这个文件读不出来，确认是备份的 JSON");
+          fileInput.value = "";
+          return;
+        }
+        var src = obj && obj.drafts && typeof obj.drafts === "object" ? obj.drafts : obj;
+        if (!src || typeof src !== "object") {
+          toast("文件里没有思路记录");
+          fileInput.value = "";
+          return;
+        }
+        var all = readDrafts();
+        var added = 0;
+        Object.keys(src).forEach(function (k) {
+          var v = src[k];
+          var text = typeof v === "string" ? v : v && typeof v.text === "string" ? v.text : "";
+          if (!text.trim()) return;
+          var at = v && typeof v.at === "number" ? v.at : Date.now();
+          all[k] = { text: text, at: at };
+          added += 1;
+        });
+        writeDrafts(all);
+        fileInput.value = "";
+        renderRecords();
+        refreshCount();
+        toast(added ? "导入 " + added + " 条" : "文件里没有可导入的内容");
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    /* ---------- 搜索与排序 ---------- */
+
+    var search = document.getElementById("search");
+    search.addEventListener("input", function () {
+      state.q = search.value;
+      renderList();
+    });
+
+    var sortBtn = document.getElementById("btn-sort");
+    sortBtn.addEventListener("click", function () {
+      state.desc = !state.desc;
+      sortBtn.textContent = state.desc ? "年份：新 → 旧" : "年份：旧 → 新";
+      renderList();
+    });
+
+    buildFilters();
+    renderList();
+    refreshCount();
   })();
 
   /* ==========================================================
